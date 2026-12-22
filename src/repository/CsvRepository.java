@@ -1,5 +1,6 @@
 package src.repository;
 
+import src.exception.InvalidRecordException;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -14,6 +15,7 @@ public class CsvRepository<T> implements DataRepository<T> {
     private final CsvMapper<T> mapper;
     private List<T> cache = new ArrayList<>();
     private int skippedCount = 0;
+    private final List<String> skippedErrors = new ArrayList<>();
 
     public CsvRepository(Path filePath, CsvMapper<T> mapper) {
         this.filePath = filePath;
@@ -24,6 +26,7 @@ public class CsvRepository<T> implements DataRepository<T> {
     public List<T> load() throws IOException {
         List<T> loaded = new ArrayList<>();
         skippedCount = 0;
+        skippedErrors.clear();
 
         try (BufferedReader reader = Files.newBufferedReader(filePath)) {
             reader.readLine(); // skip header row (line 1)
@@ -38,8 +41,11 @@ public class CsvRepository<T> implements DataRepository<T> {
                     String[] cols = line.split(",", -1);
                     loaded.add(mapper.fromCsvRow(cols));
                 } catch (RuntimeException e) {
+                    InvalidRecordException invalid = new InvalidRecordException(
+                            "Line " + lineNumber + ": " + e.getMessage());
                     skippedCount++;
-                    System.err.println("Skipped line " + lineNumber + ": " + e.getMessage());
+                    skippedErrors.add(invalid.getMessage());
+                    System.err.println("Skipped " + invalid.getMessage());
                 }
             }
         }
@@ -70,5 +76,9 @@ public class CsvRepository<T> implements DataRepository<T> {
 
     public int getSkippedCount() {
         return skippedCount;
+    }
+
+    public List<String> getSkippedErrors() {
+        return new ArrayList<>(skippedErrors);
     }
 }

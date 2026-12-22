@@ -20,6 +20,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
+import src.exception.InsufficientStockException;
 import src.model.Medicine;
 import src.model.Sale;
 import src.repository.CsvRepository;
@@ -194,9 +195,8 @@ public class SalesTab extends Tab {
             LocalDate date = datePicker.getValue();
 
             if (qty > med.getStock()) {
-                UiHelper.showError("Insufficient Stock",
+                throw new InsufficientStockException(
                         "Only " + med.getStock() + " units of " + med.getName() + " available.");
-                return;
             }
 
             Sale sale = new Sale(saleId, med.getCode(), qty, price, date);
@@ -211,6 +211,8 @@ public class SalesTab extends Tab {
             qtyField.clear();
             priceField.clear();
             medBox.setValue(null);
+        } catch (InsufficientStockException ex) {
+            UiHelper.showError("Insufficient Stock", ex.getMessage());
         } catch (NumberFormatException ex) {
             UiHelper.showError("Invalid Number", "Quantity and Price must be valid numbers.");
         } catch (IllegalArgumentException ex) {
