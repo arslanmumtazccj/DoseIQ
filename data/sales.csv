@@ -1,0 +1,3 @@
+saleId,medicineCode,quantity,price,date
+S001,MED01,2,50.0,2026-12-20
+S002,MED01,-5,25.0,bad-date
