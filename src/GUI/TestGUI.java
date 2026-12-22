@@ -51,11 +51,9 @@ public class TestGUI extends Application {
         HBox kpiBar = buildKpiBar();
         VBox topSection = new VBox(header, kpiBar);
 
-        DashboardTab dashboardTab = new DashboardTab(medicines, sales);
         MedicineTab[] medTabRef = new MedicineTab[1];
         Runnable onDataChanged = () -> {
             updateKpis();
-            dashboardTab.refresh();
             if (medTabRef[0] != null) {
                 medTabRef[0].refreshTable();
             }
@@ -66,7 +64,7 @@ public class TestGUI extends Application {
         SalesTab salesTab = new SalesTab(saleRepo, medRepo, sales, medicines, onDataChanged);
         BatchesTab batchesTab = new BatchesTab(batchRepo, batches, onDataChanged);
 
-        TabPane tabs = new TabPane(dashboardTab, medicineTab, salesTab, batchesTab);
+        TabPane tabs = new TabPane(medicineTab, salesTab, batchesTab);
         BorderPane root = new BorderPane();
         root.setTop(topSection);
         root.setCenter(tabs);
