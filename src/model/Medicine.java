@@ -1,3 +1,4 @@
+package src.model;
 
 public class Medicine{
     private String code;
