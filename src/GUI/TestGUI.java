@@ -212,6 +212,16 @@ public class TestGUI extends Application {
         TextField priceField = new TextField();
         TextField dateField = new TextField(LocalDate.now().toString());
 
+        saleTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, s) -> {
+            if (s != null) {
+                idField.setText(s.getSaleId());
+                medCodeField.setText(s.getMedicineCode());
+                qtyField.setText(String.valueOf(s.getQuantity()));
+                priceField.setText(String.valueOf(s.getPrice()));
+                dateField.setText(s.getDate().toString());
+            }
+        });
+
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(8);
@@ -228,6 +238,7 @@ public class TestGUI extends Application {
 
         Button addBtn = new Button("Record Sale");
         Button deleteBtn = new Button("Delete");
+        Button reloadBtn = new Button("Reload CSV");
 
         addBtn.setOnAction(e -> {
             try {
@@ -275,7 +286,9 @@ public class TestGUI extends Application {
             }
         });
 
-        HBox buttons = new HBox(10, addBtn, deleteBtn);
+        reloadBtn.setOnAction(e -> loadAllData());
+
+        HBox buttons = new HBox(10, addBtn, deleteBtn, reloadBtn);
         VBox layout = new VBox(10, saleTable, grid, buttons);
         layout.setPadding(new Insets(10));
         tab.setContent(layout);
@@ -327,6 +340,7 @@ public class TestGUI extends Application {
         Button addBtn = new Button("Add");
         Button updateBtn = new Button("Update");
         Button deleteBtn = new Button("Delete");
+        Button reloadBtn = new Button("Reload CSV");
 
         addBtn.setOnAction(e -> {
             try {
@@ -373,7 +387,9 @@ public class TestGUI extends Application {
             }
         });
 
-        HBox buttons = new HBox(10, addBtn, updateBtn, deleteBtn);
+        reloadBtn.setOnAction(e -> loadAllData());
+
+        HBox buttons = new HBox(10, addBtn, updateBtn, deleteBtn, reloadBtn);
         VBox layout = new VBox(10, batchTable, grid, buttons);
         layout.setPadding(new Insets(10));
         tab.setContent(layout);
