@@ -2,57 +2,50 @@
 
 **Course:** Object Oriented Programming (Java)
 **Team:** Arslan Mumtaz, Manahil Tariq
-**Duration:** 6 days
 
 ## Abstract
 
-DoseIQ is a desktop pharmacy management and analytics application built in Java with a JavaFX GUI. It goes beyond a typical CRUD inventory system: on top of sales and stock management, it includes an analytics engine that computes business insights (revenue trends, expiry risk, low-stock alerts) and a forecasting model, implemented from first principles, that predicts upcoming demand for each medicine from the shop's own historical data.
+DoseIQ is a desktop pharmacy inventory, sales, and batch management application built in Java with a JavaFX GUI. It replaces manual notebooks and plain spreadsheets with a structured, object-oriented system that validates records, manages stock and batch expiry dates, deducts inventory automatically when sales are recorded, and persists all data to CSV files.
 
 ## Problem Statement
 
-Small pharmacies track stock and sales in notebooks or plain spreadsheets. This gives them storage but no insight: they cannot see which medicines are losing money by expiring on the shelf, which are about to run out, or how much of each medicine to reorder for next week. DoseIQ turns a pharmacy's raw records into decisions.
+Small pharmacies often track medicines, batches, and daily sales in notebooks or unvalidated spreadsheets. This leads to human errors—such as negative stock, missing fields, or overselling out-of-stock items—and makes it hard to keep inventory accurate across sales. DoseIQ solves this by enforcing validation at the object level and keeping CSV storage in sync with every action.
 
 ## Core Features
 
-- **Dashboard** — KPI cards (revenue, units sold, stock value) with bar, pie, and line charts (JavaFX built-in charts).
-- **Inventory management** — searchable table of medicines; recording a sale validates stock, deducts it, and appends to the sales file.
-- **Expiry risk report** — batches grouped by 30/60/90-day windows with the rupee value at risk.
-- **Stock alerts** — per-medicine reorder levels with visual warnings.
-- **Demand forecast** — a linear regression model (ordinary least squares, written from scratch, no libraries) fitted on daily sales history to predict next week's demand per medicine.
-- **Report export** — a plain-text/CSV monthly summary of revenue, top sellers, expiry risk, and alerts.
+- **Medicines Management (CRUD)** — View all medicines in a JavaFX `TableView`; add new medicines, update price/reorder level/stock, delete records, and reload from `data/medicine.csv`.
+- **Sales Recording (CRUD)** — Record new sales with quantity, price, and date; validates stock availability, deducts the sold quantity from the matching medicine, and saves both `data/sales.csv` and `data/medicine.csv`.
+- **Batch Tracking (CRUD)** — Track medicine batches with batch IDs, quantities, and expiry dates (`LocalDate`), with full add, update, delete, and reload support in `data/batches.csv`.
+- **Error Handling & Popups** — Invalid inputs, missing selections, and insufficient stock are caught and displayed cleanly using JavaFX `Alert` dialogs without crashing the application.
 
 ## Data Handling
 
-The application loads and saves its data as CSV files (medicines, sales, batches). The dataset intentionally includes malformed records (missing fields, negative quantities, invalid dates). The loader detects these, throws custom exceptions, skips and logs the bad rows, and reports the count to the user — demonstrating realistic data cleaning alongside file I/O and exception handling.
+The application loads and saves its data using CSV files (`data/medicine.csv`, `data/sales.csv`, and `data/batches.csv`). The sample dataset intentionally includes malformed rows (such as blank names, negative quantities, or invalid dates). `CsvRepository<T>` catches validation and parsing errors per row, skips and logs the bad lines, counts them, and loads all valid records cleanly.
 
 ## OOP Concepts Demonstrated
 
 | Concept | Where it appears |
 |---|---|
-| Encapsulation | `Medicine`, `Sale`, `Batch` with validated constructors |
-| Abstraction & interfaces | `DataRepository` interface (`load`, `save`, `findByCode`) |
-| Polymorphism | `CsvRepository` vs `InMemoryRepository` behind one interface |
-| Generics | typed `Repository<T>` used by all entities |
-| Inheritance & composition | exception hierarchy; `AnalyticsEngine` composed of services |
-| Lambda expressions & streams | aggregation, filtering, and top-N queries in `AnalyticsEngine` |
-| Exception handling | custom `InvalidRecordException`, `InsufficientStockException` with GUI error dialogs |
-| File handling | CSV load/save with corrupt-row recovery |
+| Encapsulation | `Medicine`, `Sale`, and `Batch` with `private` fields and validated constructors/setters |
+| Abstraction & Interfaces | `DataRepository<T>` (`load`, `save`, `findByCode`) and `CsvMapper<T>` |
+| Polymorphism | `MedicineMapper`, `SaleMapper`, and `BatchMapper` implementing `CsvMapper<T>` |
+| Generics | Generic `DataRepository<T>`, `CsvMapper<T>`, and `CsvRepository<T>` reused across all 3 entities |
+| Lambda Expressions & Streams | `TableColumn` cell value factories, button event handlers, and `findByCode` stream filtering |
+| Exception Handling | Custom `InvalidRecordException` and `InsufficientStockException` alongside constructor validation and JavaFX `Alert` dialogs |
+| File Handling | `BufferedReader` / `BufferedWriter` CSV load and save with try-with-resources and corrupt-row recovery |
 
 ## Technology
 
-Java (JDK 17+), JavaFX for the GUI and charts. No external libraries or database: every analytic, including the regression model, is implemented in plain Java.
+Java (JDK 17+), JavaFX for the desktop GUI (`TabPane`, `TableView`, `GridPane`, `VBox`, `HBox`). No external libraries or database: all persistence is handled through plain Java file I/O and CSV files.
 
-## Timeline (6 Days)
+## Project Structure
 
-| Day | Milestone |
-|---|---|
-| 1 | Class design, CSV schemas, custom exceptions; domain classes + file loading |
-| 2 | Repository layer (streams/lambdas); analytics engine (stats, expiry, alerts) |
-| 3 | Forecasting model from scratch + validation on sample data |
-| 4 | JavaFX dashboard: table, charts, sale recording |
-| 5 | Polish: error dialogs, report export, demo dataset generator |
-| 6 | Buffer, integration testing, presentation preparation |
+- `src/model/` — `Medicine.java`, `Sale.java`, `Batch.java`, `Test.java`
+- `src/repository/` — `DataRepository.java`, `CsvMapper.java`, `CsvRepository.java`, `MedicineMapper.java`, `SaleMapper.java`, `BatchMapper.java`
+- `src/exception/` — `InvalidRecordException.java`, `InsufficientStockException.java`
+- `src/GUI/` — `TestGUI.java`
+- `data/` — `medicine.csv`, `sales.csv`, `batches.csv`
 
 ## Expected Outcome
 
-A fully functional, professionally layered desktop application that turns raw pharmacy records into actionable insight — and a demonstration that strong object-oriented design and applied data analysis reinforce each other.
+A clean, layered Java desktop application that demonstrates core object-oriented design principles—encapsulation, interfaces, generics, exception handling, and file I/O—working together in a practical pharmacy management tool.
