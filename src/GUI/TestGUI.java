@@ -1,15 +1,24 @@
 package src.GUI;
 
 import javafx.application.Application;
+import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import src.model.Batch;
@@ -21,11 +30,11 @@ import src.repository.MedicineMapper;
 import src.repository.SaleMapper;
 
 import java.io.IOException;
-import java.net.URL;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 
 public class TestGUI extends Application {
+
     private final CsvRepository<Medicine> medRepo =
             new CsvRepository<>(Path.of("data/medicine.csv"), new MedicineMapper());
     private final CsvRepository<Sale> saleRepo =
@@ -37,129 +46,342 @@ public class TestGUI extends Application {
     private final ObservableList<Sale> sales = FXCollections.observableArrayList();
     private final ObservableList<Batch> batches = FXCollections.observableArrayList();
 
-    private final Label totalMedsLbl = new Label("0");
-    private final Label stockValueLbl = new Label("Rs. 0.00");
-    private final Label lowStockLbl = new Label("0");
-    private final Label revenueLbl = new Label("Rs. 0.00");
-    private final Label skippedLbl = new Label("");
+    private final TableView<Medicine> medTable = new TableView<>(medicines);
+    private final TableView<Sale> saleTable = new TableView<>(sales);
+    private final TableView<Batch> batchTable = new TableView<>(batches);
 
     @Override
     public void start(Stage primaryStage) {
-        loadInitialData();
+        loadAllData();
 
-        VBox header = buildHeader();
-        HBox kpiBar = buildKpiBar();
-        VBox topSection = new VBox(header, kpiBar);
+        TabPane tabPane = new TabPane(
+                createMedicineTab(),
+                createSalesTab(),
+                createBatchTab()
+        );
 
-        MedicineTab[] medTabRef = new MedicineTab[1];
-        Runnable onDataChanged = () -> {
-            updateKpis();
-            if (medTabRef[0] != null) {
-                medTabRef[0].refreshTable();
-            }
-        };
+        VBox root = new VBox(10, tabPane);
+        root.setPadding(new Insets(10));
 
-        MedicineTab medicineTab = new MedicineTab(medRepo, medicines, onDataChanged);
-        medTabRef[0] = medicineTab;
-        SalesTab salesTab = new SalesTab(saleRepo, medRepo, sales, medicines, onDataChanged);
-        BatchesTab batchesTab = new BatchesTab(batchRepo, batches, onDataChanged);
-
-        TabPane tabs = new TabPane(medicineTab, salesTab, batchesTab);
-        BorderPane root = new BorderPane();
-        root.setTop(topSection);
-        root.setCenter(tabs);
-
-        updateKpis();
-
-        Scene scene = new Scene(root, 1020, 650);
-        applyStylesheet(scene);
-
-        primaryStage.setTitle("DoseIQ — Pharmacy Inventory & Sales");
-        primaryStage.setMinWidth(860);
-        primaryStage.setMinHeight(540);
-        primaryStage.setScene(scene);
+        primaryStage.setTitle("DoseIQ");
+        primaryStage.setScene(new Scene(root, 800, 550));
         primaryStage.show();
     }
 
-    private void loadInitialData() {
+    private void loadAllData() {
         try {
             medicines.setAll(medRepo.load());
-        } catch (IOException ex) {
-            UiHelper.showError("Load Error", "Failed to load data/medicine.csv: " + ex.getMessage());
-        }
-        try {
             sales.setAll(saleRepo.load());
-        } catch (IOException ex) {
-            UiHelper.showError("Load Error", "Failed to load data/sales.csv: " + ex.getMessage());
-        }
-        try {
             batches.setAll(batchRepo.load());
         } catch (IOException ex) {
-            UiHelper.showError("Load Error", "Failed to load data/batches.csv: " + ex.getMessage());
+            showError("Could not load CSV files: " + ex.getMessage());
         }
     }
 
-    private VBox buildHeader() {
-        Label title = new Label("DoseIQ");
-        title.getStyleClass().add("header-title");
-        Label subtitle = new Label("Pharmacy Inventory, Sales & Batch Management");
-        subtitle.getStyleClass().add("header-subtitle");
+    // ---------------- MEDICINES TAB ----------------
+    private Tab createMedicineTab() {
+        Tab tab = new Tab("Medicines");
+        tab.setClosable(false);
 
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        skippedLbl.getStyleClass().add("header-subtitle");
+        TableColumn<Medicine, String> codeCol = new TableColumn<>("Code");
+        codeCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getCode()));
+        TableColumn<Medicine, String> nameCol = new TableColumn<>("Name");
+        nameCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getName()));
+        TableColumn<Medicine, Number> priceCol = new TableColumn<>("Price");
+        priceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().getUnitPrice()));
+        TableColumn<Medicine, Number> levelCol = new TableColumn<>("Reorder Level");
+        levelCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().getLevel()));
+        TableColumn<Medicine, Number> stockCol = new TableColumn<>("Stock");
+        stockCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().getStock()));
+        medTable.getColumns().addAll(codeCol, nameCol, priceCol, levelCol, stockCol);
+        medTable.setPrefHeight(250);
 
-        HBox row = new HBox(12, new VBox(2, title, subtitle), spacer, skippedLbl);
-        row.getStyleClass().add("header-bar");
-        return new VBox(row);
+        TextField codeField = new TextField();
+        TextField nameField = new TextField();
+        TextField priceField = new TextField();
+        TextField levelField = new TextField();
+        TextField stockField = new TextField();
+
+        medTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, m) -> {
+            if (m != null) {
+                codeField.setText(m.getCode());
+                nameField.setText(m.getName());
+                priceField.setText(String.valueOf(m.getUnitPrice()));
+                levelField.setText(String.valueOf(m.getLevel()));
+                stockField.setText(String.valueOf(m.getStock()));
+            }
+        });
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.add(new Label("Code:"), 0, 0);
+        grid.add(codeField, 1, 0);
+        grid.add(new Label("Name:"), 0, 1);
+        grid.add(nameField, 1, 1);
+        grid.add(new Label("Price:"), 0, 2);
+        grid.add(priceField, 1, 2);
+        grid.add(new Label("Reorder Level:"), 0, 3);
+        grid.add(levelField, 1, 3);
+        grid.add(new Label("Stock:"), 0, 4);
+        grid.add(stockField, 1, 4);
+
+        Button addBtn = new Button("Add");
+        Button updateBtn = new Button("Update");
+        Button deleteBtn = new Button("Delete");
+        Button reloadBtn = new Button("Reload CSV");
+
+        addBtn.setOnAction(e -> {
+            try {
+                Medicine m = new Medicine(
+                        codeField.getText(),
+                        nameField.getText(),
+                        Double.parseDouble(priceField.getText().trim()),
+                        Integer.parseInt(levelField.getText().trim()),
+                        Integer.parseInt(stockField.getText().trim())
+                );
+                medicines.add(m);
+                medRepo.save(medicines);
+            } catch (Exception ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        updateBtn.setOnAction(e -> {
+            Medicine selected = medTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Select a medicine first.");
+                return;
+            }
+            try {
+                selected.setName(nameField.getText());
+                selected.setUnitPrice(Double.parseDouble(priceField.getText().trim()));
+                selected.setLevel(Integer.parseInt(levelField.getText().trim()));
+                selected.setStock(Integer.parseInt(stockField.getText().trim()));
+                medTable.refresh();
+                medRepo.save(medicines);
+            } catch (Exception ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        deleteBtn.setOnAction(e -> {
+            Medicine selected = medTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Select a medicine first.");
+                return;
+            }
+            try {
+                medicines.remove(selected);
+                medRepo.save(medicines);
+            } catch (IOException ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        reloadBtn.setOnAction(e -> loadAllData());
+
+        HBox buttons = new HBox(10, addBtn, updateBtn, deleteBtn, reloadBtn);
+        VBox layout = new VBox(10, medTable, grid, buttons);
+        layout.setPadding(new Insets(10));
+        tab.setContent(layout);
+        return tab;
     }
 
-    private HBox buildKpiBar() {
-        HBox bar = new HBox(
-                14,
-                UiHelper.createKpiCard("Medicines", totalMedsLbl, false),
-                UiHelper.createKpiCard("Stock Value", stockValueLbl, false),
-                UiHelper.createKpiCard("Low Stock Alerts", lowStockLbl, true),
-                UiHelper.createKpiCard("Total Revenue", revenueLbl, false)
-        );
-        bar.getStyleClass().add("kpi-bar");
-        return bar;
+    // ---------------- SALES TAB ----------------
+    private Tab createSalesTab() {
+        Tab tab = new Tab("Sales");
+        tab.setClosable(false);
+
+        TableColumn<Sale, String> idCol = new TableColumn<>("Sale ID");
+        idCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getSaleId()));
+        TableColumn<Sale, String> medCol = new TableColumn<>("Medicine Code");
+        medCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getMedicineCode()));
+        TableColumn<Sale, Number> qtyCol = new TableColumn<>("Quantity");
+        qtyCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().getQuantity()));
+        TableColumn<Sale, Number> priceCol = new TableColumn<>("Price");
+        priceCol.setCellValueFactory(d -> new SimpleDoubleProperty(d.getValue().getPrice()));
+        TableColumn<Sale, LocalDate> dateCol = new TableColumn<>("Date");
+        dateCol.setCellValueFactory(d -> new SimpleObjectProperty<>(d.getValue().getDate()));
+        saleTable.getColumns().addAll(idCol, medCol, qtyCol, priceCol, dateCol);
+        saleTable.setPrefHeight(250);
+
+        TextField idField = new TextField();
+        TextField medCodeField = new TextField();
+        TextField qtyField = new TextField();
+        TextField priceField = new TextField();
+        TextField dateField = new TextField(LocalDate.now().toString());
+
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.add(new Label("Sale ID:"), 0, 0);
+        grid.add(idField, 1, 0);
+        grid.add(new Label("Medicine Code:"), 0, 1);
+        grid.add(medCodeField, 1, 1);
+        grid.add(new Label("Quantity:"), 0, 2);
+        grid.add(qtyField, 1, 2);
+        grid.add(new Label("Price:"), 0, 3);
+        grid.add(priceField, 1, 3);
+        grid.add(new Label("Date (YYYY-MM-DD):"), 0, 4);
+        grid.add(dateField, 1, 4);
+
+        Button addBtn = new Button("Record Sale");
+        Button deleteBtn = new Button("Delete");
+
+        addBtn.setOnAction(e -> {
+            try {
+                int qty = Integer.parseInt(qtyField.getText().trim());
+                String medCode = medCodeField.getText().trim();
+
+                Medicine med = medRepo.findByCode(medCode).orElse(null);
+                if (med == null) {
+                    showError("Medicine not found: " + medCode);
+                    return;
+                }
+                if (qty > med.getStock()) {
+                    showError("Not enough stock! Available: " + med.getStock());
+                    return;
+                }
+
+                Sale sale = new Sale(
+                        idField.getText(),
+                        medCode,
+                        qty,
+                        Double.parseDouble(priceField.getText().trim()),
+                        LocalDate.parse(dateField.getText().trim())
+                );
+                med.setStock(med.getStock() - qty);
+                sales.add(sale);
+                saleRepo.save(sales);
+                medRepo.save(medicines);
+                medTable.refresh();
+            } catch (Exception ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        deleteBtn.setOnAction(e -> {
+            Sale selected = saleTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Select a sale first.");
+                return;
+            }
+            try {
+                sales.remove(selected);
+                saleRepo.save(sales);
+            } catch (IOException ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        HBox buttons = new HBox(10, addBtn, deleteBtn);
+        VBox layout = new VBox(10, saleTable, grid, buttons);
+        layout.setPadding(new Insets(10));
+        tab.setContent(layout);
+        return tab;
     }
 
-    private void updateKpis() {
-        totalMedsLbl.setText(String.valueOf(medicines.size()));
+    // ---------------- BATCHES TAB ----------------
+    private Tab createBatchTab() {
+        Tab tab = new Tab("Batches");
+        tab.setClosable(false);
 
-        double stockVal = medicines.stream()
-                .mapToDouble(m -> m.getUnitPrice() * m.getStock())
-                .sum();
-        stockValueLbl.setText(String.format("Rs. %.2f", stockVal));
+        TableColumn<Batch, String> idCol = new TableColumn<>("Batch ID");
+        idCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getBatchId()));
+        TableColumn<Batch, String> medCol = new TableColumn<>("Medicine Code");
+        medCol.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getMedicineCode()));
+        TableColumn<Batch, Number> qtyCol = new TableColumn<>("Quantity");
+        qtyCol.setCellValueFactory(d -> new SimpleIntegerProperty(d.getValue().getQuantity()));
+        TableColumn<Batch, LocalDate> expCol = new TableColumn<>("Expiry");
+        expCol.setCellValueFactory(d -> new SimpleObjectProperty<>(d.getValue().getExpiry()));
+        batchTable.getColumns().addAll(idCol, medCol, qtyCol, expCol);
+        batchTable.setPrefHeight(250);
 
-        long lowStockCount = medicines.stream()
-                .filter(m -> m.getStock() <= m.getLevel())
-                .count();
-        lowStockLbl.setText(String.valueOf(lowStockCount));
+        TextField idField = new TextField();
+        TextField medCodeField = new TextField();
+        TextField qtyField = new TextField();
+        TextField expField = new TextField("2027-01-01");
 
-        double revenue = sales.stream()
-                .mapToDouble(Sale::getPrice)
-                .sum();
-        revenueLbl.setText(String.format("Rs. %.2f", revenue));
+        batchTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, b) -> {
+            if (b != null) {
+                idField.setText(b.getBatchId());
+                medCodeField.setText(b.getMedicineCode());
+                qtyField.setText(String.valueOf(b.getQuantity()));
+                expField.setText(b.getExpiry().toString());
+            }
+        });
 
-        int totalSkipped = medRepo.getSkippedCount() + saleRepo.getSkippedCount() + batchRepo.getSkippedCount();
-        skippedLbl.setText(totalSkipped > 0
-                ? "CSV skipped " + totalSkipped + " invalid row(s) on load"
-                : "All CSV rows valid");
+        GridPane grid = new GridPane();
+        grid.setHgap(10);
+        grid.setVgap(8);
+        grid.add(new Label("Batch ID:"), 0, 0);
+        grid.add(idField, 1, 0);
+        grid.add(new Label("Medicine Code:"), 0, 1);
+        grid.add(medCodeField, 1, 1);
+        grid.add(new Label("Quantity:"), 0, 2);
+        grid.add(qtyField, 1, 2);
+        grid.add(new Label("Expiry (YYYY-MM-DD):"), 0, 3);
+        grid.add(expField, 1, 3);
+
+        Button addBtn = new Button("Add");
+        Button updateBtn = new Button("Update");
+        Button deleteBtn = new Button("Delete");
+
+        addBtn.setOnAction(e -> {
+            try {
+                Batch b = new Batch(
+                        idField.getText(),
+                        medCodeField.getText(),
+                        Integer.parseInt(qtyField.getText().trim()),
+                        LocalDate.parse(expField.getText().trim())
+                );
+                batches.add(b);
+                batchRepo.save(batches);
+            } catch (Exception ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        updateBtn.setOnAction(e -> {
+            Batch selected = batchTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Select a batch first.");
+                return;
+            }
+            try {
+                selected.setQuantity(Integer.parseInt(qtyField.getText().trim()));
+                selected.setExpiry(LocalDate.parse(expField.getText().trim()));
+                batchTable.refresh();
+                batchRepo.save(batches);
+            } catch (Exception ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        deleteBtn.setOnAction(e -> {
+            Batch selected = batchTable.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Select a batch first.");
+                return;
+            }
+            try {
+                batches.remove(selected);
+                batchRepo.save(batches);
+            } catch (IOException ex) {
+                showError(ex.getMessage());
+            }
+        });
+
+        HBox buttons = new HBox(10, addBtn, updateBtn, deleteBtn);
+        VBox layout = new VBox(10, batchTable, grid, buttons);
+        layout.setPadding(new Insets(10));
+        tab.setContent(layout);
+        return tab;
     }
 
-    private void applyStylesheet(Scene scene) {
-        URL cssUrl = getClass().getResource("styles.css");
-        if (cssUrl != null) {
-            scene.getStylesheets().add(cssUrl.toExternalForm());
-            return;
-        }
-        Path fallback = Path.of("src/GUI/styles.css");
-        if (Files.exists(fallback)) {
-            scene.getStylesheets().add(fallback.toUri().toString());
-        }
+    private void showError(String message) {
+        new Alert(Alert.AlertType.ERROR, message).showAndWait();
     }
 
     public static void main(String[] args) {
